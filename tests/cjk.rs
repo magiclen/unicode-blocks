@@ -54,3 +54,13 @@ fn is_cjk_block() {
     assert!(unicode_blocks::is_cjk_block(unicode_blocks::TAI_XUAN_JING_SYMBOLS));
     assert!(unicode_blocks::is_cjk_block(unicode_blocks::NUSHU));
 }
+
+#[test]
+fn is_cjk_matches_is_cjk_block() {
+    for c in '\0'..=char::MAX {
+        let expected =
+            unicode_blocks::find_unicode_block(c).map_or(false, unicode_blocks::is_cjk_block);
+
+        assert_eq!(expected, unicode_blocks::is_cjk(c), "U+{:04X}", c as u32);
+    }
+}
