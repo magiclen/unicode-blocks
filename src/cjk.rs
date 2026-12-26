@@ -49,19 +49,44 @@ const CJK_BLOCKS: [UnicodeBlock; 45] = [
     // COUNTING_ROD_NUMERALS is not included because it also has Western tally marks (U+1D377, U+1D378).
 ];
 
-const CJK_MIN_START: u32 = {
-    let mut min = u32::MAX;
-    let mut i = 0;
+/// The code point ranges (`start`, `end`) of `CJK_BLOCKS` in ascending order. Adjacent blocks are merged.
+///
+/// Only the first `CJK_RANGES.1` items are used.
+const CJK_RANGES: ([(u32, u32); CJK_BLOCKS.len()], usize) = {
+    let mut ranges = [(0, 0); CJK_BLOCKS.len()];
+    let mut len = 0;
+    let mut next_start = 0;
 
-    while i < CJK_BLOCKS.len() {
-        if CJK_BLOCKS[i].start < min {
-            min = CJK_BLOCKS[i].start;
+    loop {
+        // Find the first block that starts at `next_start` or later.
+        let mut start = u32::MAX;
+        let mut end = 0;
+        let mut i = 0;
+
+        while i < CJK_BLOCKS.len() {
+            if CJK_BLOCKS[i].start >= next_start && CJK_BLOCKS[i].start < start {
+                start = CJK_BLOCKS[i].start;
+                end = CJK_BLOCKS[i].end;
+            }
+
+            i += 1;
         }
 
-        i += 1;
+        if start == u32::MAX {
+            break;
+        }
+
+        if len > 0 && start == next_start {
+            ranges[len - 1].1 = end;
+        } else {
+            ranges[len] = (start, end);
+            len += 1;
+        }
+
+        next_start = end + 1;
     }
 
-    min
+    (ranges, len)
 };
 
 /// Returns whether the character belongs to a block in the CJK set.
@@ -69,16 +94,21 @@ const CJK_MIN_START: u32 = {
 /// See [CJK blocks](crate#cjk-blocks) for the scope of this set.
 #[inline]
 pub const fn is_cjk(c: char) -> bool {
+    let u = c as u32;
+
     // Characters below every CJK block, such as ASCII, can skip the scan.
-    if (c as u32) < CJK_MIN_START {
+    if u < CJK_RANGES.0[0].0 {
         return false;
     }
 
     let mut i = 0;
 
-    while i < CJK_BLOCKS.len() {
-        if CJK_BLOCKS[i].contains(c) {
-            return true;
+    // The ranges are sorted, so the first one that does not end before the character decides.
+    while i < CJK_RANGES.1 {
+        let (start, end) = CJK_RANGES.0[i];
+
+        if u <= end {
+            return u >= start;
         }
 
         i += 1;
